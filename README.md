@@ -1,59 +1,42 @@
-# RSI — Recusrive Self-Improvement
+# Memory across coding tasks
 
-An LLM solves coding tasks one at a time. After each attempt (pass or fail), a second LLM extracts a reusable fix pattern and stores it in memory. Future tasks see those patterns and can pull up the full details if they look relevant. No retries on the same task, no fine-tuning.
+Can feedback on one programming problem help an agent solve the next one?
 
-## How it works
+Each task gets one submitted solution. Once the tests finish, a critic reads the attempt and its outcome, then records a reusable lesson. The next task gets a short index of those lessons. The agent can open a specific entry for the code, error trace and suggested fix. Model weights stay fixed.
 
-```
-Task ──► Actor ──► Evaluator ──► Critic ──► Memory
-            ▲                                  │
-            └──────── index.json ◄─────────────┘
-```
+For example, a failed interval problem might leave a note about inclusive upper bounds. A later task can retrieve that note without receiving the full history of every earlier attempt.
 
-- **Actor**: solves the task. Sees a short index of known fix patterns. Can call `read_bucket(id)` to get full details (playbook, actual past code, error traces) if something looks relevant.
-- **Evaluator**: runs code in a subprocess, returns pass/fail + tracebacks.
-- **Critic**: looks at the attempt, extracts a generalizable fix pattern, decides whether to merge it into an existing bucket or create a new one.
-- **Memory**: file-backed. `index.json` has paragraph summaries (small, always in context). `buckets/*.json` has the full content (loaded only when the Actor asks).
+## Run a small comparison
 
-The key idea: the index is cheap to keep in context. The heavy stuff (playbooks, full code, full traces) lives in buckets and only gets loaded via tool call when the Actor thinks it's useful.
+The [experiment](rsi/experiment.py) runs the same ordered tasks twice. The first pass has no memory. The second starts empty and accumulates notes after successes and failures. The score is the difference in the fraction solved, **memory minus baseline**.
 
-## Setup
+Use a disposable, isolated environment. The evaluator executes model-generated Python in a child process with a timeout. That process can access the host environment. Keep unrelated credentials and files out of it.
 
 ```bash
-pip install -r requirements.txt
-export OPENAI_API_KEY="sk-..."
+# Python 3.11 or 3.12
+python -m pip install -r requirements.txt
+python -m unittest -v test_memory
 ```
 
-## Usage
+The test writes and retrieves a lesson locally. For a model run, set `OPENAI_API_KEY` in your environment or supply an OpenAI-compatible endpoint via `--base-url`. Model calls can incur charges.
 
 ```bash
-# baseline (no memory) vs memory-enabled, 20 HumanEval tasks
-python run.py --benchmark humaneval --limit 20
-
-# different models for actor and critic
-python run.py --actor-model gpt-4o-mini --critic-model gpt-4o --limit 10
-
-# local API
-python run.py --base-url http://localhost:8000/v1 --actor-model my-model
-
-# verbose
-python run.py --limit 5 -v
+python run.py --benchmark humaneval --limit 20 \
+  --actor-model gpt-4o --critic-model gpt-4o \
+  --memory-dir memory/trial-01 --output-dir results/trial-01
 ```
 
-## Memory layout
+Use a fresh memory directory for each run. The alternative benchmark is `--benchmark mbpp` (sanitized split).
 
-```
-memory/
-├── index.json            # paragraph summaries (what the Actor always sees)
-├── addressables.jsonl    # append-only event log
-└── buckets/
-    └── <id>.json         # full bucket: playbook, drills, episodes w/ code + traces
-```
+## Inspect a run
 
-## Concepts
+| File under the chosen output or memory directory | Contents |
+| --- | --- |
+| `results.json` | Per-task outcome, elapsed time, available entries and aggregate pass rates |
+| `index.json` | Short summaries visible to the actor |
+| `buckets/*.json` | Full lessons, examples and traces |
+| `addressables.jsonl` | Critic decisions to create or update entries |
 
-- **Bucket**: groups equivalent fixes. Merged by whether the same playbook would work, not by string matching. Stores full code and error traces.
-- **Index**: paragraph summaries of all buckets. Always in context. The Actor reads these to decide if anything is worth opening.
-- **Addressable fix**: the reusable pattern extracted from an episode — a summary, playbook steps, trigger signals.
-- **Synthetic drills**: small generated problems that target the same fix with different surface features.
-- **Cross-task**: one attempt per task, no retries. Patterns from early tasks help on later ones.
+Start with the tasks whose outcomes changed between passes. Inspect the lessons available before each of those attempts. Task order matters, and a single pass cannot separate the effect of memory from sampling variation. The critic also consumes extra inference compute.
+
+[Task loop](rsi/runner.py) · [Actor](rsi/actor.py) · [Critic](rsi/critic.py) · [Memory store](rsi/memory.py)

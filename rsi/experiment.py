@@ -33,6 +33,8 @@ class RunMetrics:
 
 def run_experiment(config: Config, output_dir: Path | None = None) -> dict:
     """Run baseline + memory-enabled and compare."""
+    # Refuse to reuse prior episodes before making any paid model calls.
+    MemoryStore(config.memory_dir).start_empty_run()
     tasks = load_benchmark(config.benchmark, limit=config.task_limit)
     if not tasks:
         raise ValueError("No tasks loaded")
@@ -74,8 +76,6 @@ def _run_suite(
     label: str,
 ) -> RunMetrics:
     memory = MemoryStore(config.memory_dir)
-    if use_memory:
-        memory.reset()
 
     metrics = RunMetrics(label=label, total_tasks=len(tasks))
     t0 = time.perf_counter()

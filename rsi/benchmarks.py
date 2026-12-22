@@ -29,7 +29,7 @@ def load_benchmark(name: str, limit: int | None = None) -> list[BenchmarkTask]:
 def _load_humaneval() -> Iterator[BenchmarkTask]:
     from datasets import load_dataset  # type: ignore[import-untyped]
 
-    ds = load_dataset("openai/openai_humaneval", split="test", trust_remote_code=True)
+    ds = load_dataset("openai/openai_humaneval", split="test")
     for row in ds:
         test_code = row.get("test", "")
         entry_point = row.get("entry_point", "")
@@ -48,7 +48,7 @@ def _load_humaneval() -> Iterator[BenchmarkTask]:
 def _load_mbpp() -> Iterator[BenchmarkTask]:
     from datasets import load_dataset  # type: ignore[import-untyped]
 
-    ds = load_dataset("google-research-datasets/mbpp", "sanitized", split="test", trust_remote_code=True)
+    ds = load_dataset("google-research-datasets/mbpp", "sanitized", split="test")
     for row in ds:
         tests = row.get("test_list", [])
         test_code = "\n".join(tests)

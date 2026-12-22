@@ -42,12 +42,10 @@ class MemoryStore:
     def _ensure_dirs(self) -> None:
         self.buckets_dir.mkdir(parents=True, exist_ok=True)
 
-    def reset(self) -> None:
-        """Wipe all memory (for experiment baselines)."""
-        import shutil
-        if self.root.exists():
-            shutil.rmtree(self.root)
-        self._ensure_dirs()
+    def start_empty_run(self) -> None:
+        """Initialize a fresh store without removing files from a user-supplied directory."""
+        if any(p != self.buckets_dir for p in self.root.iterdir()) or any(self.buckets_dir.iterdir()):
+            raise FileExistsError(f"{self.root} is not empty. Choose a fresh --memory-dir.")
         self._write_index(MemoryIndex())
 
     # ------------------------------------------------------------------

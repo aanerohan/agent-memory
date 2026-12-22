@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI entry point for the RSI (Runtime Self-Improvement) system."""
+"""Compare coding agents with and without memory across tasks."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from rsi.experiment import run_experiment
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Test-time self-improvement loop via critique-maintained memory"
+        description="Compare a coding agent with and without memory across tasks"
     )
     parser.add_argument(
         "--benchmark",
@@ -44,7 +44,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--memory-dir", default="memory",
-        help="Directory for memory storage (default: memory/)",
+        help="Fresh directory for this run (default: memory/)",
     )
     parser.add_argument(
         "--output-dir", default=None,
